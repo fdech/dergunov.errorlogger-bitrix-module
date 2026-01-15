@@ -1,8 +1,11 @@
 <?php
 
+use Bitrix\Main\Config\Option;
+use Bitrix\Main\Localization\Loc;
+use Bitrix\Main\Loader;
+use Bitrix\Main\ModuleManager;
+
 Loc::loadMessages(__FILE__);
-
-
 
 /**
  * Класс установки модуля dergunov.errorlogger
@@ -47,6 +50,16 @@ class dergunov_errorlogger extends CModule
         }
 
         try {
+            $this->installDB();
+            $this->installEvents();
+            $this->installAgents();
+            $this->installFiles();
+
+            ModuleManager::registerModule($this->MODULE_ID);
+
+            // настройки по умолчанию
+            $this->setDefaultOptions();
+
             return true;
         } catch (\Exception $e) {
             $APPLICATION->ThrowException($e->getMessage());
@@ -87,6 +100,126 @@ class dergunov_errorlogger extends CModule
         }
 
         return true;
+    }
+
+    public function installDB(): void
+    {
+        $connection = Application::getConnection();
+        $tableName = self::TABLE_NAME;
+
+        if ($connection->isTableExists($tableName)) {
+            return;
+        }
+
+        $sql = "CREATE TABLE `{$tableName}` (
+            `ID` INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+            `CREATED_AT` DATETIME NOT NULL,
+            `SEVERITY` VARCHAR(20) NOT NULL DEFAULT 'error',
+            `ERROR_TYPE` INT(11) DEFAULT NULL,
+            `ERROR_TYPE_NAME` VARCHAR(50) DEFAULT NULL,
+            `MESSAGE` TEXT NOT NULL,
+            `FILE` VARCHAR(500) DEFAULT NULL,
+            `LINE` INT(11) DEFAULT NULL,
+            `URL` VARCHAR(2000) DEFAULT NULL,
+            `REQUEST_METHOD` VARCHAR(10) DEFAULT NULL,
+            `IP` VARCHAR(45) DEFAULT NULL,
+            `USER_AGENT` VARCHAR(500) DEFAULT NULL,
+            `IS_AJAX` CHAR(1) DEFAULT 'N',
+            `GET_PARAMS` TEXT DEFAULT NULL,
+            `POST_PARAMS` TEXT DEFAULT NULL,
+            `USER_ID` INT(11) DEFAULT NULL,
+            `USER_LOGIN` VARCHAR(100) DEFAULT NULL,
+            `IS_ADMIN` CHAR(1) DEFAULT 'N',
+            `USER_GROUPS` VARCHAR(255) DEFAULT NULL,
+            `SITE_ID` CHAR(2) DEFAULT NULL,
+            `LANGUAGE_ID` CHAR(2) DEFAULT NULL,
+            `STACK_TRACE` MEDIUMTEXT DEFAULT NULL,
+            `MEMORY_CURRENT` VARCHAR(50) DEFAULT NULL,
+            `MEMORY_PEAK` VARCHAR(50) DEFAULT NULL,
+            `EXTRA_DATA` TEXT DEFAULT NULL,
+            `HASH` CHAR(32) DEFAULT NULL,
+            PRIMARY KEY (`ID`),
+            INDEX `IX_CREATED_AT` (`CREATED_AT`),
+            INDEX `IX_SEVERITY` (`SEVERITY`),
+            INDEX `IX_HASH` (`HASH`),
+            INDEX `IX_USER_ID` (`USER_ID`),
+            INDEX `IX_FILE` (`FILE`(191))
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;";
+
+        $connection->queryExecute($sql);
+    }
+
+    public function installEvents(): void
+    {
+        $eventManager = EventManager::getInstance();
+
+        $eventManager->registerEventHandler(
+            'main',
+            'OnPageStart',
+            $this->MODULE_ID,
+            '\\Dergunov\\ErrorLogger\\EventHandlers',
+            'onPageStart'
+        );
+
+        $eventManager->registerEventHandler(
+            'main',
+            'OnAfterEpilog',
+            $this->MODULE_ID,
+            '\\Dergunov\\ErrorLogger\\EventHandlers',
+            'onAfterEpilog'
+        );
+    }
+
+    public function installAgents(): void
+    {
+        //Подумать над реализацией\целесообразности агентов
+        // Агент очистки старых логов (каждый день в 3:00)
+        \CAgent::AddAgent(
+            '\\Dergunov\\ErrorLogger\\Agent::cleanOldLogs();',
+            $this->MODULE_ID,
+            'N',
+            86400, // 24 часа
+            '',
+            'Y',
+            ConvertTimeStamp(strtotime('tomorrow 03:00'), 'FULL')
+        );
+
+        // Агент сбора статистики (каждый час)
+        \CAgent::AddAgent(
+            '\\Dergunov\\ErrorLogger\\Agent::collectStats();',
+            $this->MODULE_ID,
+            'N',
+            3600, // 1 час
+            '',
+            'Y'
+        );
+    }
+
+    public function installFiles(): void
+    {
+        $adminGatewayPath = $_SERVER['DOCUMENT_ROOT'] . '/bitrix/admin/dergunov_errorlogger_logs.php';
+
+        if (!file_exists($adminGatewayPath)) {
+            $content = '<?php require $_SERVER["DOCUMENT_ROOT"] . "/local/modules/dergunov.errorlogger/admin/errorlogger_logs.php";';
+            file_put_contents($adminGatewayPath, $content);
+        }
+    }
+
+    private function setDefaultOptions(): void
+    {
+        $defaults = [
+            'enabled' => 'Y',
+            'log_bitrix_core' => 'Y',
+            'retention_days' => '30',
+            'duplicate_limit' => '10',
+            'duplicate_interval' => '60',
+            'error_types' => (string) E_ALL,
+            'ignore_patterns' => '',
+        ];
+
+        foreach ($defaults as $name => $value) {
+            Option::set($this->MODULE_ID, $name, $value);
+        }
     }
 
 }
