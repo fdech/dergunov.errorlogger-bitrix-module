@@ -1,8 +1,10 @@
 <?php
 
+use Bitrix\Main\Application;
 use Bitrix\Main\Config\Option;
-use Bitrix\Main\Localization\Loc;
+use Bitrix\Main\EventManager;
 use Bitrix\Main\Loader;
+use Bitrix\Main\Localization\Loc;
 use Bitrix\Main\ModuleManager;
 
 Loc::loadMessages(__FILE__);
