@@ -72,6 +72,16 @@ class dergunov_errorlogger extends CModule
         global $APPLICATION;
 
         try {
+            $this->uninstallAgents();
+            $this->uninstallEvents();
+            $this->uninstallFiles();
+            $this->uninstallDB();
+
+            ModuleManager::unRegisterModule($this->MODULE_ID);
+
+            // Удаляем настройки
+            Option::delete($this->MODULE_ID);
+
             return true;
         } catch (\Exception $e) {
             $APPLICATION->ThrowException($e->getMessage());
@@ -149,6 +159,16 @@ class dergunov_errorlogger extends CModule
         $connection->queryExecute($sql);
     }
 
+    public function uninstallDB(): void
+    {
+        $connection = Application::getConnection();
+        $tableName = self::TABLE_NAME;
+
+        if ($connection->isTableExists($tableName)) {
+            $connection->queryExecute("DROP TABLE `{$tableName}`");
+        }
+    }
+
     public function installEvents(): void
     {
         $eventManager = EventManager::getInstance();
@@ -162,6 +182,27 @@ class dergunov_errorlogger extends CModule
         );
 
         $eventManager->registerEventHandler(
+            'main',
+            'OnAfterEpilog',
+            $this->MODULE_ID,
+            '\\Dergunov\\ErrorLogger\\EventHandlers',
+            'onAfterEpilog'
+        );
+    }
+
+    public function uninstallEvents(): void
+    {
+        $eventManager = EventManager::getInstance();
+
+        $eventManager->unRegisterEventHandler(
+            'main',
+            'OnPageStart',
+            $this->MODULE_ID,
+            '\\Dergunov\\ErrorLogger\\EventHandlers',
+            'onPageStart'
+        );
+
+        $eventManager->unRegisterEventHandler(
             'main',
             'OnAfterEpilog',
             $this->MODULE_ID,
@@ -195,6 +236,11 @@ class dergunov_errorlogger extends CModule
         );
     }
 
+    public function uninstallAgents(): void
+    {
+        \CAgent::RemoveModuleAgents($this->MODULE_ID);
+    }
+
     public function installFiles(): void
     {
         $adminGatewayPath = $_SERVER['DOCUMENT_ROOT'] . '/bitrix/admin/dergunov_errorlogger_logs.php';
@@ -204,6 +250,16 @@ class dergunov_errorlogger extends CModule
             file_put_contents($adminGatewayPath, $content);
         }
     }
+
+    public function uninstallFiles(): void
+    {
+        $adminGatewayPath = $_SERVER['DOCUMENT_ROOT'] . '/bitrix/admin/dergunov_errorlogger_logs.php';
+
+        if (file_exists($adminGatewayPath)) {
+            unlink($adminGatewayPath);
+        }
+    }
+
 
     private function setDefaultOptions(): void
     {
