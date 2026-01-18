@@ -36,7 +36,7 @@ class dergunov_errorlogger extends CModule
         $this->MODULE_VERSION = $arModuleVersion['VERSION'];
         $this->MODULE_VERSION_DATE = $arModuleVersion['VERSION_DATE'];
 
-        $this->MODULE_NAME = Loc::getMessage('DERGUNOV_ERRORLOGGER_MODULE_NAME');
+        $this->MODULE_NAME = Loc::getMessage('DERGUNOV_ERRORLOGGER_MODULE_NAME') ?: "Логирование PHP ошибок";
         $this->MODULE_DESCRIPTION = Loc::getMessage('DERGUNOV_ERRORLOGGER_MODULE_DESC');
         $this->PARTNER_NAME = Loc::getMessage('DERGUNOV_ERRORLOGGER_PARTNER_NAME');
         $this->PARTNER_URI = Loc::getMessage('DERGUNOV_ERRORLOGGER_PARTNER_URI');

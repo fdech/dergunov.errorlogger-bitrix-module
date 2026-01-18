@@ -28,7 +28,23 @@ $sTableID = 'tbl_dergunov_errorlogger';
 $oSort = new CAdminSorting($sTableID, 'ID', 'DESC');
 $lAdmin = new CAdminList($sTableID, $oSort);
 
-// Фильтр
+//Наименование пунктов в фильтре
+$filterFieldsNames = [
+    'find_id',
+    'find_severity',
+    'find_message',
+    'find_file',
+    'find_url',
+    'find_ip',
+    'find_user_id',
+    'find_date_from',
+    'find_date_to',
+];
+
+$lAdmin->InitFilter($filterFieldsNames);
+
+//TODO: Разобраться как применить нормальные описание для фильтра. На текущий момент не работает
+//Поле фильтров с их описанием
 $filterFields = [
     ['id' => 'find_id', 'name' => Loc::getMessage('DERGUNOV_ERRORLOGGER_COL_ID')],
     ['id' => 'find_severity', 'name' => Loc::getMessage('DERGUNOV_ERRORLOGGER_COL_SEVERITY')],
@@ -40,8 +56,6 @@ $filterFields = [
     ['id' => 'find_date_from', 'name' => Loc::getMessage('DERGUNOV_ERRORLOGGER_FILTER_DATE_FROM')],
     ['id' => 'find_date_to', 'name' => Loc::getMessage('DERGUNOV_ERRORLOGGER_FILTER_DATE_TO')],
 ];
-
-$lAdmin->InitFilter($filterFields);
 
 // Построение фильтра для ORM
 $filter = [];
@@ -145,7 +159,11 @@ $rsData = ErrorLogTable::getList([
 
 $nav->setRecordCount($rsData->getCount());
 
-$lAdmin->SetNavigationParams($nav);
+$lAdmin->setNavigation(
+    $nav,
+    Loc::getMessage('DERGUNOV_ERRORLOGGER_PAGE_TITLE'),
+    false  // showAllways
+);
 
 while ($arRes = $rsData->fetch()) {
     $row = &$lAdmin->AddRow($arRes['ID'], $arRes);
@@ -214,7 +232,7 @@ require $_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/main/include/prolog_admin_a
 
 <!-- Панель фильтра -->
 <?php
-$oFilter = new CAdminFilter($sTableID . '_filter', $filterFields);
+$oFilter = new CAdminFilter($sTableID . '_filter', $filterFieldsNames);
 ?>
 
 <form name="find_form" method="get" action="<?= $APPLICATION->GetCurPage() ?>">
