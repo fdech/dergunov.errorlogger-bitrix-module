@@ -155,7 +155,7 @@ class ErrorContext
         // Удаляем записи, связанные с нашим модулем
         $filtered = array_filter($trace, function ($item) {
             $file = $item['file'] ?? '';
-            return !str_contains($file, 'dergunov.errorlogger');
+            return strpos($file, 'dergunov.errorlogger') === false;
         });
 
         $output = [];
@@ -228,7 +228,7 @@ class ErrorContext
             // Проверяем на чувствительный ключ
             $isSensitive = false;
             foreach (self::SENSITIVE_KEYS as $sensitiveKey) {
-                if (str_contains($lowerKey, $sensitiveKey)) {
+                if (strpos($lowerKey, $sensitiveKey) !== false) {
                     $isSensitive = true;
                     break;
                 }
